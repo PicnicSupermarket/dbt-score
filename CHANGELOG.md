@@ -12,6 +12,9 @@ and this project adheres to
   rules (#118).
 - Report an error when a rule given to `--disabled-rule` or the `disabled_rules`
   config does not exist.
+- Add rule `high_fan_out_model_has_contract`: a model with more than
+  `max_downstream_count` (default: 10) downstream models should have an enforced
+  contract. (#184)
 
 ## [0.19.0] - 2026-10-07
 
