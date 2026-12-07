@@ -136,3 +136,19 @@ def test_config_overload(valid_config_path):
     config.overload({"rule_namespaces": ["x", "y"], "disabled_rules": ["foo"]})
     assert config.rule_namespaces == ["x", "y"]
     assert config.disabled_rules == ["foo"]
+
+
+def test_load_with_explicit_config_file(valid_config_path):
+    """Test that an explicit config file is loaded."""
+    config = Config()
+    config.load(config_file=valid_config_path)
+    assert config.config_file == valid_config_path
+    assert config.rule_namespaces == ["foo", "tests"]
+    assert config.disabled_rules == ["foo.foo", "tests.bar"]
+
+
+def test_load_with_missing_config_file(tmp_path):
+    """Test that a missing explicit config file raises an error."""
+    config = Config()
+    with pytest.raises(FileNotFoundError, match="Config file not found"):
+        config.load(config_file=tmp_path / "does-not-exist.toml")

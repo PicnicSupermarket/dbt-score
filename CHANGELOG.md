@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+- Allow a custom config file path with a `--config` option (or the
+  `DBT_SCORE_CONFIG` environment variable) on `dbt-score lint` and
+  `dbt-score list` (#248).
+
 ## [0.19.0] - 2026-10-07
 
 - Drop support for Python 3.10. The minimum required version is now 3.11.

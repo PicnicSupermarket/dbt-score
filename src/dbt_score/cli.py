@@ -41,6 +41,17 @@ def cli() -> None:
 
 @cli.command()
 @click.option(
+    "--config",
+    "config_file",
+    help="Path to a custom config file (for example a dbt-score.toml). "
+    "Falls back to the DBT_SCORE_CONFIG environment variable. "
+    "When neither is set, dbt-score looks for pyproject.toml in the current "
+    "directory and its parents.",
+    type=click.Path(path_type=Path),
+    envvar="DBT_SCORE_CONFIG",
+    default=None,
+)
+@click.option(
     "--format",
     "-f",
     help="Output format. Plain is suitable for terminals, manifest for rich "
@@ -124,6 +135,7 @@ def cli() -> None:
 @click.pass_context
 def lint(  # noqa: PLR0912, C901
     ctx: click.Context,
+    config_file: Path | None,
     format: Literal["plain", "manifest", "ascii", "json"],
     select: tuple[str, ...],
     exclude: tuple[str, ...],
@@ -143,9 +155,11 @@ def lint(  # noqa: PLR0912, C901
     )
     if manifest_provided and run_dbt_parse:
         raise click.UsageError("--run-dbt-parse cannot be used with --manifest.")
+    if config_file is not None and not config_file.exists():
+        raise click.UsageError(f"Config file not found: {config_file}")
 
     config = Config()
-    config.load()
+    config.load(config_file=config_file)
     if namespace:
         config.overload({"rule_namespaces": namespace})
     if disabled_rule:
@@ -202,6 +216,17 @@ def lint(  # noqa: PLR0912, C901
 
 @cli.command(name="list")
 @click.option(
+    "--config",
+    "config_file",
+    help="Path to a custom config file (for example a dbt-score.toml). "
+    "Falls back to the DBT_SCORE_CONFIG environment variable. "
+    "When neither is set, dbt-score looks for pyproject.toml in the current "
+    "directory and its parents.",
+    type=click.Path(path_type=Path),
+    envvar="DBT_SCORE_CONFIG",
+    default=None,
+)
+@click.option(
     "--namespace",
     "-n",
     help="Namespace.",
@@ -227,11 +252,18 @@ def lint(  # noqa: PLR0912, C901
     default="terminal",
 )
 def list_command(
-    namespace: list[str], disabled_rule: list[str], title: str, format: str
+    config_file: Path | None,
+    namespace: list[str],
+    disabled_rule: list[str],
+    title: str,
+    format: str,
 ) -> None:
     """Display rules list."""
+    if config_file is not None and not config_file.exists():
+        raise click.UsageError(f"Config file not found: {config_file}")
+
     config = Config()
-    config.load()
+    config.load(config_file=config_file)
     if namespace:
         config.overload({"rule_namespaces": namespace})
     if disabled_rule:
