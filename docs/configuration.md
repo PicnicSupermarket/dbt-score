@@ -9,6 +9,21 @@ It is recommended to place the file in the root of your dbt project. `dbt-score`
 will look for `pyproject.toml` in the directory from which it is run and its
 parent directories.
 
+### Custom config file
+
+If your `pyproject.toml` is generated, or you want the dbt-score settings in
+a file of their own, point dbt-score at another file with `--config`:
+
+```bash
+dbt-score lint --config dbt-score.toml
+dbt-score list --config dbt-score.toml
+```
+
+The `DBT_SCORE_CONFIG` environment variable works as a fallback when
+`--config` is not given. The file uses the same `[tool.dbt-score]` table as
+`pyproject.toml`. When neither is set, dbt-score keeps looking for
+`pyproject.toml` in the current directory and its parents.
+
 An example of a `pyproject.toml` file to configure `dbt-score` can be found
 below:
 

@@ -130,10 +130,22 @@ class Config:
             if config_file.exists():
                 return config_file
 
-    def load(self) -> None:
-        """Load the config."""
+    def load(self, config_file: Path | None = None) -> None:
+        """Load the config.
+
+        Args:
+            config_file: Path to a specific config file. When given, that file
+                is loaded instead of searching for a ``pyproject.toml``.
+        """
+        if config_file is not None:
+            if not config_file.exists():
+                raise FileNotFoundError(f"Config file not found: {config_file}")
+            self.config_file = config_file
+            self._load_toml_file(str(config_file))
+            return
         config_file = self.get_config_file(Path.cwd())
         if config_file:
+            self.config_file = config_file
             self._load_toml_file(str(config_file))
 
     def overload(self, values: dict[str, Any]) -> None:

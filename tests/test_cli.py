@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from click.testing import CliRunner
 
-from dbt_score.cli import lint
+from dbt_score.cli import lint, list_command
 from dbt_score.dbt_utils import DbtParseException
 from dbt_score.scoring import Score
 
@@ -172,3 +172,51 @@ def test_lint_fail_thresholds_zero(manifest_path):
         )
     # With thresholds at 0 and scores at 0, nothing is strictly under -> pass.
     assert result.exit_code == 0
+
+
+def test_lint_with_config_option(manifest_path, valid_config_path):
+    """Test lint with an explicit --config file."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file") as mock_load:
+        result = runner.invoke(
+            lint,
+            ["--manifest", manifest_path, "--config", str(valid_config_path)],
+        )
+        assert result.exit_code == 1  # Expected to fail due to rules in test data
+        mock_load.assert_called_once_with(str(valid_config_path))
+
+
+def test_lint_with_config_env_var(manifest_path, valid_config_path):
+    """Test lint reads the config file from DBT_SCORE_CONFIG."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file") as mock_load:
+        result = runner.invoke(
+            lint,
+            ["--manifest", manifest_path],
+            env={"DBT_SCORE_CONFIG": str(valid_config_path)},
+        )
+        assert result.exit_code == 1
+        mock_load.assert_called_once_with(str(valid_config_path))
+
+
+def test_lint_with_missing_config_file(manifest_path, tmp_path):
+    """Test lint with a missing --config file fails cleanly."""
+    runner = CliRunner()
+    missing = tmp_path / "missing.toml"
+    result = runner.invoke(
+        lint, ["--manifest", manifest_path, "--config", str(missing)]
+    )
+    assert result.exit_code == 2
+    assert "Config file not found" in result.output
+
+
+def test_list_with_config_option(valid_config_path):
+    """Test list with an explicit --config file."""
+    runner = CliRunner()
+    with (
+        patch("dbt_score.cli.Config._load_toml_file") as mock_load,
+        patch("dbt_score.cli.display_catalog"),
+    ):
+        result = runner.invoke(list_command, ["--config", str(valid_config_path)])
+        assert result.exit_code == 0
+        mock_load.assert_called_once_with(str(valid_config_path))
