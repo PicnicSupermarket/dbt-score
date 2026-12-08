@@ -239,3 +239,14 @@ def test_list_selected_rule_not_found():
         result = runner.invoke(list_command, ["--selected-rule", "does.not.exist"])
         assert result.exit_code == 2  # pylint: disable=PLR2004
         assert "does.not.exist" in result.output
+
+
+def test_lint_disabled_rule_not_found(manifest_path, caplog):
+    """Test that lint fails when a disabled rule does not exist."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file"):
+        result = runner.invoke(
+            lint, ["--manifest", manifest_path, "--disabled-rule", "does.not.exist"]
+        )
+        assert result.exit_code == 2  # pylint: disable=PLR2004
+        assert "does.not.exist" in caplog.text

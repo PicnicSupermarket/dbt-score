@@ -26,6 +26,7 @@ class RuleRegistry:
         self.config = config
         self._rules: dict[str, Rule] = {}
         self._rule_filters: dict[str, RuleFilter] = {}
+        self._discovered_rule_names: set[str] = set()
 
     @property
     def rules(self) -> dict[str, Rule]:
@@ -79,6 +80,7 @@ class RuleRegistry:
         rule_name = rule.source()
         if rule_name in self._rules:
             raise DuplicatedRuleException(rule_name)
+        self._discovered_rule_names.add(rule_name)
         if self.config.selected_rules:
             should_load = rule_name in self.config.selected_rules
         else:
@@ -108,8 +110,13 @@ class RuleRegistry:
         sys.path = old_sys_path
 
         self._load_filters_into_rules()
+        # Report names passed to --selected-rule or --disabled-rule that match
+        # no rule, so a typo gives an error instead of being silently ignored.
+        # Disabled rules are never loaded, so check against every rule found.
         unknown_rules = [
-            name for name in self.config.selected_rules if name not in self._rules
+            name
+            for name in [*self.config.selected_rules, *self.config.disabled_rules]
+            if name not in self._discovered_rule_names
         ]
         if unknown_rules:
             raise RuleNotFoundException(unknown_rules)

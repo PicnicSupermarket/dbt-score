@@ -100,3 +100,13 @@ def test_selected_rule_not_found():
     r = RuleRegistry(config)
     with pytest.raises(RuleNotFoundException):
         r.load_all()
+
+
+def test_disabled_rule_not_found():
+    """Ensure an error is raised when a disabled rule does not exist."""
+    config = Config()
+    config.rule_namespaces = ["tests.rules"]
+    config.disabled_rules = ["tests.rules.does_not_exist"]
+    r = RuleRegistry(config)
+    with pytest.raises(RuleNotFoundException):
+        r.load_all()

@@ -12,8 +12,8 @@ class DuplicatedRuleException(Exception):
 
 
 class RuleNotFoundException(Exception):
-    """Selected rules could not be found."""
+    """Selected or disabled rules could not be found."""
 
     def __init__(self, rule_names: list[str]):
         """Instantiate exception."""
-        super().__init__(f"Selected rule(s) not found: {', '.join(rule_names)}.")
+        super().__init__(f"Rule(s) not found: {', '.join(rule_names)}.")
