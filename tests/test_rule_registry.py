@@ -1,5 +1,8 @@
 """Unit tests for the rule registry."""
 
+import os
+import sys
+
 import pytest
 
 from dbt_score import Severity
@@ -67,3 +70,32 @@ def test_rule_registry_rule_filters(valid_config_path, model1, model2):
 
     assert not r.rules["tests.rules.rules.rule_test_example"].should_evaluate(model1)
     assert r.rules["tests.rules.rules.rule_test_example"].should_evaluate(model2)
+
+
+def test_rule_registry_project_dir_ignores_cwd(tmp_path, monkeypatch, default_config):
+    """Test that rules from cwd are not loaded when linting another project dir."""
+    cwd, project_dir = tmp_path / "cwd", tmp_path / "project"
+    for directory, modules in (
+        (cwd, ("shared", "cwd_only")),
+        (project_dir, ("shared",)),
+    ):
+        (directory / "both_dirs_rules").mkdir(parents=True)
+        for module in modules:
+            (directory / "both_dirs_rules" / f"{module}.py").write_text(
+                "from dbt_score import Model, rule\n\n\n"
+                "@rule\n"
+                f"def from_{directory.name}(model: Model) -> None:\n"
+                '    """A rule."""\n',
+                encoding="utf-8",
+            )
+    monkeypatch.chdir(cwd)
+    # As set up by `python -m`
+    monkeypatch.setattr(sys, "path", [os.getcwd(), *sys.path])
+    expected_path = [*sys.path, str(project_dir)]
+    default_config.overload({"rule_namespaces": ["both_dirs_rules"]})
+
+    registry = RuleRegistry(default_config)
+    registry.load_all(project_dir)
+
+    assert list(registry.rules) == ["both_dirs_rules.shared.from_project"]
+    assert sys.path == expected_path

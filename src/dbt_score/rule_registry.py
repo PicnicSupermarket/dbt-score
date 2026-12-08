@@ -99,16 +99,26 @@ class RuleRegistry:
                 instead of the current working directory.
         """
         # Add the project directory, or else cwd, to Python path
-        old_sys_path = sys.path  # Save original values
         path = str(project_dir or os.getcwd())
         if self.config.inject_cwd_in_python_path and path not in sys.path:
             sys.path.append(path)
 
-        for namespace in self.config.rule_namespaces:
-            self._load(namespace)
+        # `python -m` puts cwd first in the Python path, which would load its rules
+        # into another project. Remove it while loading.
+        cwd_entry = None
+        if (
+            project_dir
+            and project_dir.resolve() != Path.cwd()
+            and sys.path[0] in ("", os.getcwd())
+        ):
+            cwd_entry = sys.path.pop(0)
 
-        # Restore original values
-        sys.path = old_sys_path
+        try:
+            for namespace in self.config.rule_namespaces:
+                self._load(namespace)
+        finally:
+            if cwd_entry is not None:
+                sys.path.insert(0, cwd_entry)
 
         self._load_filters_into_rules()
 
