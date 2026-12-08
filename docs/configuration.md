@@ -7,7 +7,8 @@ line.
 
 It is recommended to place the file in the root of your dbt project. `dbt-score`
 will look for `pyproject.toml` in the directory from which it is run and its
-parent directories.
+parent directories. With `dbt-score lint --project-dir`, the search starts in
+the project directory instead.
 
 An example of a `pyproject.toml` file to configure `dbt-score` can be found
 below:

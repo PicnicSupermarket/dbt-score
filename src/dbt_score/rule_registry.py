@@ -9,6 +9,7 @@ import os
 import pkgutil
 import sys
 from collections.abc import Iterator
+from pathlib import Path
 
 from dbt_score.config import Config
 from dbt_score.exceptions import DuplicatedRuleException
@@ -90,12 +91,24 @@ class RuleRegistry:
             raise DuplicatedRuleException(filter_name)
         self._rule_filters[filter_name] = rule_filter()
 
-    def load_all(self) -> None:
-        """Load all rules, core and third-party."""
+    def load_all(self, project_dir: Path | None = None) -> None:
+        """Load all rules, core and third-party.
+
+        Args:
+            project_dir: A dbt project directory to also load rules from, taking
+                precedence over the current working directory.
+        """
         # Add cwd to Python path
         old_sys_path = sys.path  # Save original values
         if self.config.inject_cwd_in_python_path and os.getcwd() not in sys.path:
             sys.path.append(os.getcwd())
+        if project_dir and str(project_dir) not in sys.path:
+            # Ahead of cwd, which `python -m` puts first
+            position = next(
+                (i for i, path in enumerate(sys.path) if path in ("", os.getcwd())),
+                len(sys.path),
+            )
+            sys.path.insert(position, str(project_dir))
 
         for namespace in self.config.rule_namespaces:
             self._load(namespace)
