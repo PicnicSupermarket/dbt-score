@@ -47,9 +47,10 @@ option:
 dbt-score lint --project-dir path/to/project --run-dbt-parse
 ```
 
-The manifest, the `pyproject.toml` configuration and custom rules are then
-looked up in that directory, and it is passed on to dbt. A path given with
-`--manifest` is still relative to the current working directory.
+The manifest and the `pyproject.toml` configuration are then looked up in that
+directory, and it is passed on to dbt. Custom rules are loaded from it as well
+as from the current working directory, the project's taking precedence. A path
+given with `--manifest` is still relative to the current working directory.
 
 As with dbt, `profiles.yml` is not looked up in the project directory: if yours
 is there, set `DBT_PROFILES_DIR`.

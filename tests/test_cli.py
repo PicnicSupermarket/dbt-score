@@ -203,8 +203,6 @@ def test_lint_project_dir(tmp_path, monkeypatch, manifest_path):
 
     assert result.exit_code == 1
     assert "From the project dir." in result.output
-    # Rules from the current directory must not be mixed into the project's
-    assert str(tmp_path) not in sys.path
 
 
 def test_lint_project_dir_run_dbt_parse(tmp_path, monkeypatch):
