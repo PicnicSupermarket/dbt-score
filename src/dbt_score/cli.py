@@ -81,6 +81,13 @@ def cli() -> None:
     default=get_default_manifest_path(),
 )
 @click.option(
+    "--project-dir",
+    help="dbt project directory. The manifest, configuration and custom rules are "
+    "looked up there, and it is passed on to dbt.",
+    type=click.Path(exists=True, file_okay=False, resolve_path=True, path_type=Path),
+    default=None,
+)
+@click.option(
     "--run-dbt-parse",
     "-p",
     help="Run dbt parse.",
@@ -122,7 +129,7 @@ def cli() -> None:
     default=False,
 )
 @click.pass_context
-def lint(  # noqa: PLR0912, C901
+def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
     ctx: click.Context,
     format: Literal["plain", "manifest", "ascii", "json"],
     select: tuple[str, ...],
@@ -130,6 +137,7 @@ def lint(  # noqa: PLR0912, C901
     namespace: list[str],
     disabled_rule: list[str],
     manifest: Path,
+    project_dir: Path | None,
     run_dbt_parse: bool,
     fail_project_under: float | None,
     fail_any_item_under: float | None,
@@ -143,9 +151,11 @@ def lint(  # noqa: PLR0912, C901
     )
     if manifest_provided and run_dbt_parse:
         raise click.UsageError("--run-dbt-parse cannot be used with --manifest.")
+    if project_dir and not manifest_provided:
+        manifest = get_default_manifest_path(project_dir)
 
     config = Config()
-    config.load()
+    config.load(project_dir)
     if namespace:
         config.overload({"rule_namespaces": namespace})
     if disabled_rule:
@@ -161,13 +171,14 @@ def lint(  # noqa: PLR0912, C901
 
     try:
         if run_dbt_parse:
-            dbt_parse()
+            dbt_parse(project_dir)
         evaluation = lint_dbt_project(
             manifest_path=manifest,
             config=config,
             format=format,
             select=select,
             exclude=exclude,
+            project_dir=project_dir,
         )
 
     except FileNotFoundError:

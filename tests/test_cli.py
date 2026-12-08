@@ -1,5 +1,6 @@
 """Test the CLI."""
 
+import sys
 from unittest.mock import MagicMock, patch
 
 from click.testing import CliRunner
@@ -172,3 +173,71 @@ def test_lint_fail_thresholds_zero(manifest_path):
         )
     # With thresholds at 0 and scores at 0, nothing is strictly under -> pass.
     assert result.exit_code == 0
+
+
+def test_lint_project_dir(tmp_path, monkeypatch, manifest_path):
+    """Test that manifest, config and custom rules come from the project dir."""
+    project_dir = tmp_path / "project"
+    (project_dir / "target").mkdir(parents=True)
+    (project_dir / "target" / "manifest.json").write_text(
+        manifest_path.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (project_dir / "pyproject.toml").write_text(
+        '[tool.dbt-score]\nrule_namespaces = ["project_dir_rules"]\n', encoding="utf-8"
+    )
+    (project_dir / "project_dir_rules.py").write_text(
+        "from dbt_score import Model, RuleViolation, rule\n\n\n"
+        "@rule\n"
+        "def always_fails(model: Model) -> RuleViolation:\n"
+        '    """Always fail."""\n'
+        '    return RuleViolation("From the project dir.")\n',
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DBT_TARGET_DIR", raising=False)
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+
+    result = CliRunner().invoke(
+        lint, ["--project-dir", "project"], catch_exceptions=False
+    )
+
+    assert result.exit_code == 1
+    assert "From the project dir." in result.output
+    # Rules from the current directory must not be mixed into the project's
+    assert str(tmp_path) not in sys.path
+
+
+def test_lint_project_dir_run_dbt_parse(tmp_path, monkeypatch):
+    """Test that the project dir is passed on to dbt parse and the linting."""
+    monkeypatch.delenv("DBT_TARGET_DIR", raising=False)
+    with (
+        patch("dbt_score.cli.dbt_parse") as mock_dbt_parse,
+        patch("dbt_score.cli.lint_dbt_project") as mock_lint,
+    ):
+        CliRunner().invoke(lint, ["--project-dir", str(tmp_path), "-p"])
+
+    project_dir = tmp_path.resolve()
+    mock_dbt_parse.assert_called_once_with(project_dir)
+    assert mock_lint.call_args.kwargs["project_dir"] == project_dir
+    assert (
+        mock_lint.call_args.kwargs["manifest_path"]
+        == project_dir / "target" / "manifest.json"
+    )
+
+
+def test_lint_project_dir_with_manifest(tmp_path, manifest_path):
+    """Test that an explicit manifest takes precedence over the project dir."""
+    with patch("dbt_score.cli.lint_dbt_project") as mock_lint:
+        CliRunner().invoke(
+            lint, ["--project-dir", str(tmp_path), "--manifest", str(manifest_path)]
+        )
+
+    assert mock_lint.call_args.kwargs["manifest_path"] == manifest_path
+
+
+def test_lint_non_existing_project_dir(tmp_path):
+    """Test lint with a project dir that doesn't exist."""
+    result = CliRunner().invoke(lint, ["--project-dir", str(tmp_path / "nope")])
+
+    assert result.exit_code == 2
+    assert "does not exist" in result.output
