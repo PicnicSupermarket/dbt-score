@@ -8,6 +8,11 @@ and this project adheres to
 
 ## [Unreleased]
 
+- Add a `--selected-rule` option to `lint` and `list` to only run the selected
+  rules (#118).
+- Report an error when a rule given to `--disabled-rule` or the `disabled_rules`
+  config does not exist.
+
 ## [0.19.0] - 2026-10-07
 
 - Drop support for Python 3.10. The minimum required version is now 3.11.
