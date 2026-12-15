@@ -523,10 +523,20 @@ class Snapshot(HasColumnsMixin):
                 .get("column_name")
             ],
             depends_on=node_values["depends_on"],
+            strategy=node_values["config"].get("strategy"),
+            unique_key=cls._get_unique_key(node_values["config"]),
             parents=[],  # Will be populated later
             _raw_values=node_values,
             _raw_test_values=test_values,
         )
+
+    @staticmethod
+    def _get_unique_key(config: dict[str, Any]) -> list[str] | None:
+        """Get the unique key from the config, as dbt accepts a string or a list."""
+        unique_key = config.get("unique_key")
+        if isinstance(unique_key, str):
+            return [unique_key]
+        return unique_key
 
     def __hash__(self) -> int:
         """Compute a unique hash for a snapshot."""
