@@ -7,6 +7,25 @@ from unittest.mock import patch
 from dbt_score.models import Exposure, ManifestLoader, Model, Snapshot
 
 
+def test_snapshot_strategy_and_unique_key(raw_manifest):
+    """Test that the snapshot strategy and unique key come from its config."""
+    node = raw_manifest["nodes"]["snapshot.package.snapshot1"]
+    snapshot = Snapshot.from_node(node, [])
+    assert snapshot.strategy == "timestamp"
+    assert snapshot.unique_key == ["a"]
+
+    # dbt also accepts a single string as unique key
+    node["config"] = {"strategy": "check", "unique_key": "id"}
+    snapshot = Snapshot.from_node(node, [])
+    assert snapshot.strategy == "check"
+    assert snapshot.unique_key == ["id"]
+
+    node["config"] = {}
+    snapshot = Snapshot.from_node(node, [])
+    assert snapshot.strategy is None
+    assert snapshot.unique_key is None
+
+
 @patch("dbt_score.models.Path.read_text")
 def test_manifest_load(mock_read_text, raw_manifest):
     """Test loading a manifest."""
