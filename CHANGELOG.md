@@ -12,8 +12,8 @@ and this project adheres to
   rules (#118).
 - Report an error when a rule given to `--disabled-rule` or the `disabled_rules`
   config does not exist.
-- Fix `Snapshot.strategy` and `Snapshot.unique_key` always being `None`: they are
-  now read from the snapshot config.
+- Fix `Snapshot.strategy` and `Snapshot.unique_key` always being `None`: they
+  are now read from the snapshot config.
 
 ## [0.19.0] - 2026-10-07
 
