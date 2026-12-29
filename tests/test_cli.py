@@ -2,6 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
 from click.testing import CliRunner
 
 from dbt_score.cli import lint, list_command
@@ -73,6 +74,32 @@ def test_lint_existing_manifest(manifest_path):
     with patch("dbt_score.cli.Config._load_toml_file"):
         result = runner.invoke(lint, ["--manifest", manifest_path, "--show", "all"])
         assert result.exit_code == 1  # Expected to fail due to rules in test data
+
+
+@pytest.mark.parametrize(
+    ("config_show", "cli_args", "expected_show"),
+    [
+        (None, [], "failing-rules"),
+        ("all", [], "all"),
+        ("failing-items", [], "failing-items"),
+        ("all", ["--show", "failing-items"], "failing-items"),
+        ("all", ["--show", "failing-rules"], "failing-rules"),
+    ],
+)
+def test_lint_show_from_config(
+    config_show, cli_args, expected_show, manifest_path, tmp_path, monkeypatch
+):
+    """Test that `show` is read from the config, and that --show overrides it."""
+    show_option = f'show = "{config_show}"' if config_show else ""
+    (tmp_path / "pyproject.toml").write_text(
+        f"[tool.dbt-score]\n{show_option}\n", encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+
+    with patch("dbt_score.cli.lint_dbt_project") as mock_lint:
+        CliRunner().invoke(lint, ["--manifest", manifest_path, *cli_args])
+
+    assert mock_lint.call_args.kwargs["config"].show == expected_show
 
 
 def test_lint_non_existing_manifest(caplog):
