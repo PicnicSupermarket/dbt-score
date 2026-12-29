@@ -118,7 +118,7 @@ def cli() -> None:
     "Default is --failing-rules.",
     type=click.Choice(["all", "failing-items", "failing-rules"]),
     is_flag=False,
-    default="failing-rules",
+    default=None,
 )
 @click.option(
     "--debug",
@@ -141,7 +141,7 @@ def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
     run_dbt_parse: bool,
     fail_project_under: float | None,
     fail_any_item_under: float | None,
-    show: Literal["all", "failing-items", "failing-rules"],
+    show: Literal["all", "failing-items", "failing-rules"] | None,
     debug: bool,
 ) -> None:
     """Lint dbt metadata."""

@@ -19,6 +19,7 @@ disabled_rules = ["dbt_score.rules.generic.columns_have_description"]
 inject_cwd_in_python_path = true
 fail_project_under = 7.5
 fail_any_item_under = 8.0
+show = "failing-items"
 
 [tool.dbt-score.badges]
 first.threshold = 10.0
@@ -53,6 +54,10 @@ The following options can be set in the `pyproject.toml` file:
   value the command will fail with return code 1.
 - `fail_any_item_under` (default: `5.0`): If any entity scores below this value
   the command will fail with return code 1.
+- `show` (default: `failing-rules`): What the `plain` output format shows. `all`
+  shows all items and all rules, `failing-items` shows failing rules of failing
+  items, and `failing-rules` shows failing rules of all items. The `--show`
+  command line option takes precedence.
 
 #### Badges configuration
 
