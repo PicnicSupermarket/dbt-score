@@ -40,17 +40,19 @@ It's also possible to automatically run `dbt parse`, to generate the
 dbt-score lint --run-dbt-parse
 ```
 
-To lint a dbt project located in another directory, use the `--project-dir`
-option:
+Use `--project-dir` to preview the rules for a project in another directory
+and lint it with the same configuration:
 
 ```shell
+dbt-score list --project-dir path/to/project
 dbt-score lint --project-dir path/to/project --run-dbt-parse
 ```
 
-The manifest and the `pyproject.toml` configuration are then looked up in that
-directory, and it is passed on to dbt. Custom rules are loaded from it as well
-as from the current working directory, the project's taking precedence. A path
-given with `--manifest` is still relative to the current working directory.
+Both commands look for `pyproject.toml` in the project directory.
+`lint` also uses it for the default manifest and passes it to dbt.
+Both commands search the project directory for custom rules before the current
+working directory. An explicit `--manifest` path stays relative to the current
+working directory.
 
 As with dbt, `profiles.yml` is not looked up in the project directory: if yours
 is there, set `DBT_PROFILES_DIR`.

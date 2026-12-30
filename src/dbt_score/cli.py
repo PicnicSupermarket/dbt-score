@@ -15,6 +15,7 @@ from dbt_score.dbt_utils import (
     dbt_parse,
     get_default_manifest_path,
 )
+from dbt_score.exceptions import RuleNotFoundException
 from dbt_score.lint import lint_dbt_project
 from dbt_score.rule_catalog import display_catalog
 
@@ -27,6 +28,15 @@ BANNER: Final[str] = r"""
    / /_/ // /_/ // /_ /_____/(__  )/ /__ / /_/ // /   /  __/
    \__,_//_.___/ \__/       /____/ \___/ \____//_/    \___/
     """
+
+
+project_dir_option = click.option(
+    "--project-dir",
+    help="dbt project directory for configuration and custom rules. "
+    "Lint also uses it for the default manifest and dbt commands.",
+    type=click.Path(exists=True, file_okay=False, resolve_path=True, path_type=Path),
+    default=None,
+)
 
 
 @click.version_option(message="%(version)s")
@@ -74,19 +84,19 @@ def cli() -> None:
     multiple=True,
 )
 @click.option(
+    "--selected-rule",
+    help="Rule to select. Only selected rules are run.",
+    default=None,
+    multiple=True,
+)
+@click.option(
     "--manifest",
     "-m",
     help="Manifest filepath.",
     type=click.Path(path_type=Path),
     default=get_default_manifest_path(),
 )
-@click.option(
-    "--project-dir",
-    help="dbt project directory. The manifest, configuration and custom rules are "
-    "looked up there, and it is passed on to dbt.",
-    type=click.Path(exists=True, file_okay=False, resolve_path=True, path_type=Path),
-    default=None,
-)
+@project_dir_option
 @click.option(
     "--run-dbt-parse",
     "-p",
@@ -136,6 +146,7 @@ def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
     exclude: tuple[str, ...],
     namespace: list[str],
     disabled_rule: list[str],
+    selected_rule: list[str],
     manifest: Path,
     project_dir: Path | None,
     run_dbt_parse: bool,
@@ -153,6 +164,8 @@ def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
         raise click.UsageError("--run-dbt-parse cannot be used with --manifest.")
     if project_dir and not manifest_provided:
         manifest = get_default_manifest_path(project_dir)
+    if disabled_rule and selected_rule:
+        raise click.UsageError("--disabled-rule cannot be used with --selected-rule.")
 
     config = Config()
     config.load(project_dir)
@@ -160,6 +173,8 @@ def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
         config.overload({"rule_namespaces": namespace})
     if disabled_rule:
         config.overload({"disabled_rules": disabled_rule})
+    if selected_rule:
+        config.overload({"selected_rules": selected_rule})
     if fail_project_under is not None:
         config.overload({"fail_project_under": fail_project_under})
     if fail_any_item_under is not None:
@@ -200,6 +215,10 @@ def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
         logger.error(exc)
         ctx.exit(2)
 
+    except RuleNotFoundException as exc:
+        logger.error(exc)
+        ctx.exit(2)
+
     except Exception:
         logger.error(traceback.format_exc())
         ctx.exit(2)
@@ -212,6 +231,7 @@ def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
 
 
 @cli.command(name="list")
+@project_dir_option
 @click.option(
     "--namespace",
     "-n",
@@ -222,6 +242,12 @@ def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
 @click.option(
     "--disabled-rule",
     help="Rule to disable.",
+    default=None,
+    multiple=True,
+)
+@click.option(
+    "--selected-rule",
+    help="Rule to select. Select only one rule",
     default=None,
     multiple=True,
 )
@@ -238,14 +264,26 @@ def lint(  # noqa: PLR0912, PLR0913, PLR0917, C901
     default="terminal",
 )
 def list_command(
-    namespace: list[str], disabled_rule: list[str], title: str, format: str
+    project_dir: Path | None,
+    namespace: list[str],
+    disabled_rule: list[str],
+    selected_rule: list[str],
+    title: str,
+    format: str,
 ) -> None:
     """Display rules list."""
+    if disabled_rule and selected_rule:
+        raise click.UsageError("--disabled-rule cannot be used with --selected-rule.")
     config = Config()
-    config.load()
+    config.load(project_dir)
     if namespace:
         config.overload({"rule_namespaces": namespace})
     if disabled_rule:
         config.overload({"disabled_rules": disabled_rule})
+    if selected_rule:
+        config.overload({"selected_rules": selected_rule})
 
-    display_catalog(config, title, format)
+    try:
+        display_catalog(config, title, format, project_dir)
+    except RuleNotFoundException as exc:
+        raise click.UsageError(str(exc)) from exc

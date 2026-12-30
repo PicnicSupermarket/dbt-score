@@ -90,9 +90,9 @@ By default `dbt-score` will look for rules in the Python namespace
 `dbt_score_rules` namespace. In many cases, having such a folder in the dbt
 project from where you invoke dbt and dbt-score will work. In this folder, all
 rules defined in `.py` files will be automatically discovered. By default, the
-current working directory is injected in the Python path. With `dbt-score lint
---project-dir`, the project directory is injected too, ahead of the current
-working directory.
+current working directory is injected in the Python path. With `--project-dir`, both
+`list` and `lint` also search the project directory before the current working
+directory.
 
 If nested folders are used, e.g. `dbt_score_rules/generic_rules/rules.py`, an
 `__init__.py` file needs to be present in the nested folder to make it
@@ -205,3 +205,11 @@ The debugger is the standard `pdb`, see
 
 Naturally, you're free to use your debugger of choice, this option exists to
 enable quick debugging in any environment.
+
+To only run the rule you're working on, select it with `--selected-rule`. The
+option can be repeated to select several rules, and cannot be combined with
+`--disabled-rule`:
+
+```shell
+dbt-score lint --selected-rule custom_rules.my_new_rule
+```

@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from dbt_score.config import Config
-from dbt_score.exceptions import DuplicatedRuleException
+from dbt_score.exceptions import DuplicatedRuleException, RuleNotFoundException
 from dbt_score.rule import Rule, RuleConfig
 from dbt_score.rule_filter import RuleFilter
 
@@ -27,6 +27,7 @@ class RuleRegistry:
         self.config = config
         self._rules: dict[str, Rule] = {}
         self._rule_filters: dict[str, RuleFilter] = {}
+        self._discovered_rule_names: set[str] = set()
 
     @property
     def rules(self) -> dict[str, Rule]:
@@ -80,7 +81,12 @@ class RuleRegistry:
         rule_name = rule.source()
         if rule_name in self._rules:
             raise DuplicatedRuleException(rule_name)
-        if rule_name not in self.config.disabled_rules:
+        self._discovered_rule_names.add(rule_name)
+        if self.config.selected_rules:
+            should_load = rule_name in self.config.selected_rules
+        else:
+            should_load = rule_name not in self.config.disabled_rules
+        if should_load:
             rule_config = self.config.rules_config.get(rule_name, RuleConfig())
             self._rules[rule_name] = rule(rule_config=rule_config)
 
@@ -98,25 +104,37 @@ class RuleRegistry:
             project_dir: A dbt project directory to also load rules from, taking
                 precedence over the current working directory.
         """
-        # Add cwd to Python path
-        old_sys_path = sys.path  # Save original values
-        if self.config.inject_cwd_in_python_path and os.getcwd() not in sys.path:
-            sys.path.append(os.getcwd())
-        if project_dir and str(project_dir) not in sys.path:
-            # Ahead of cwd, which `python -m` puts first
-            position = next(
-                (i for i, path in enumerate(sys.path) if path in ("", os.getcwd())),
-                len(sys.path),
-            )
-            sys.path.insert(position, str(project_dir))
+        original_path = sys.path.copy()
+        try:
+            cwd = os.getcwd()
+            if self.config.inject_cwd_in_python_path and cwd not in sys.path:
+                sys.path.append(cwd)
+            if project_dir and str(project_dir) != cwd:
+                # Put the project ahead of cwd even when launched with python -m.
+                if str(project_dir) in sys.path:
+                    sys.path.remove(str(project_dir))
+                position = next(
+                    (i for i, path in enumerate(sys.path) if path in ("", cwd)),
+                    len(sys.path),
+                )
+                sys.path.insert(position, str(project_dir))
 
-        for namespace in self.config.rule_namespaces:
-            self._load(namespace)
-
-        # Restore original values
-        sys.path = old_sys_path
+            for namespace in self.config.rule_namespaces:
+                self._load(namespace)
+        finally:
+            sys.path[:] = original_path
 
         self._load_filters_into_rules()
+        # Report names passed to --selected-rule or --disabled-rule that match
+        # no rule, so a typo gives an error instead of being silently ignored.
+        # Disabled rules are never loaded, so check against every rule found.
+        unknown_rules = [
+            name
+            for name in [*self.config.selected_rules, *self.config.disabled_rules]
+            if name not in self._discovered_rule_names
+        ]
+        if unknown_rules:
+            raise RuleNotFoundException(unknown_rules)
 
     def _load_filters_into_rules(self) -> None:
         """Loads RuleFilters into Rule objects.

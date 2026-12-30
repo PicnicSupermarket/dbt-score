@@ -7,7 +7,7 @@ import pytest
 
 from dbt_score import Severity
 from dbt_score.config import Config
-from dbt_score.exceptions import DuplicatedRuleException
+from dbt_score.exceptions import DuplicatedRuleException, RuleNotFoundException
 from dbt_score.rule_registry import RuleRegistry
 
 
@@ -33,6 +33,29 @@ def test_disabled_rule_registry_discovery():
     r._load("tests.rules")
     assert sorted(r._rules.keys()) == [
         "tests.rules.rules.rule_test_example",
+    ]
+
+
+def test_selected_rule_registry_discovery():
+    """Ensure only selected rules are discovered."""
+    config = Config()
+    config.selected_rules = ["tests.rules.nested.example.rule_test_nested_example"]
+    r = RuleRegistry(config)
+    r._load("tests.rules")
+    assert sorted(r._rules.keys()) == [
+        "tests.rules.nested.example.rule_test_nested_example",
+    ]
+
+
+def test_selected_rule_ignores_disabled_rules():
+    """Ensure selected rules are discovered even if they are disabled."""
+    config = Config()
+    config.disabled_rules = ["tests.rules.nested.example.rule_test_nested_example"]
+    config.selected_rules = ["tests.rules.nested.example.rule_test_nested_example"]
+    r = RuleRegistry(config)
+    r._load("tests.rules")
+    assert sorted(r._rules.keys()) == [
+        "tests.rules.nested.example.rule_test_nested_example",
     ]
 
 
@@ -114,6 +137,28 @@ def test_rule_registry_project_dir(
     )
 
     registry = RuleRegistry(default_config)
+    before = sys.path.copy()
     registry.load_all(project_dir)
+    assert sys.path == before
 
     assert sorted(registry.rules) == [f"{namespace}.{name}" for name in expected]
+
+
+def test_selected_rule_not_found():
+    """Ensure an error is raised when a selected rule does not exist."""
+    config = Config()
+    config.rule_namespaces = ["tests.rules"]
+    config.selected_rules = ["tests.rules.does_not_exist"]
+    r = RuleRegistry(config)
+    with pytest.raises(RuleNotFoundException):
+        r.load_all()
+
+
+def test_disabled_rule_not_found():
+    """Ensure an error is raised when a disabled rule does not exist."""
+    config = Config()
+    config.rule_namespaces = ["tests.rules"]
+    config.disabled_rules = ["tests.rules.does_not_exist"]
+    r = RuleRegistry(config)
+    with pytest.raises(RuleNotFoundException):
+        r.load_all()

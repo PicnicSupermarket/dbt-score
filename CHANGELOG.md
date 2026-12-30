@@ -8,8 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
-- Add `--project-dir` option to `dbt-score lint`, to lint a dbt project located
-  outside of the current working directory (#67).
+- Add `--project-dir` to `dbt-score lint` and `dbt-score list` to use a dbt
+  project outside the current working directory (#67).
+- Add a `--selected-rule` option to `lint` and `list` to only run the selected
+  rules (#118).
+- Report an error when a rule given to `--disabled-rule` or the `disabled_rules`
+  config does not exist.
 
 ## [0.19.0] - 2026-10-07
 

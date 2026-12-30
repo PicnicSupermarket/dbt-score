@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from click.testing import CliRunner
 
-from dbt_score.cli import lint
+from dbt_score.cli import lint, list_command
 from dbt_score.dbt_utils import DbtParseException
 from dbt_score.scoring import Score
 
@@ -18,6 +18,53 @@ def test_invalid_options():
             lint, ["--manifest", "fake_manifest.json", "--run-dbt-parse"]
         )
         assert result.exit_code == 2  # pylint: disable=PLR2004
+
+
+def test_selected_and_disabled_rule_cannot_be_combined():
+    """Test that --selected-rule and --disabled-rule cannot be used together."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file"):
+        for command, args in [
+            (lint, ["--manifest", "fake_manifest.json"]),
+            (list_command, []),
+        ]:
+            result = runner.invoke(
+                command,
+                [*args, "--selected-rule", "foo", "--disabled-rule", "bar"],
+            )
+            assert result.exit_code == 2  # pylint: disable=PLR2004
+            assert "cannot be used with" in result.output
+
+
+def test_lint_selected_rule(manifest_path):
+    """Test that lint only runs the selected rule."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file"):
+        result = runner.invoke(
+            lint,
+            [
+                "--manifest",
+                manifest_path,
+                "--show",
+                "all",
+                "--selected-rule",
+                "dbt_score.rules.generic.has_owner",
+            ],
+        )
+        assert "dbt_score.rules.generic.has_owner" in result.output
+        assert "dbt_score.rules.generic.has_description" not in result.output
+
+
+def test_list_selected_rule():
+    """Test that list only shows the selected rule."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file"):
+        result = runner.invoke(
+            list_command, ["--selected-rule", "dbt_score.rules.generic.has_owner"]
+        )
+        assert result.exit_code == 0
+        assert "dbt_score.rules.generic.has_owner" in result.output
+        assert "dbt_score.rules.generic.has_description" not in result.output
 
 
 def test_lint_existing_manifest(manifest_path):
@@ -175,7 +222,7 @@ def test_lint_fail_thresholds_zero(manifest_path):
     assert result.exit_code == 0
 
 
-def test_lint_project_dir(tmp_path, monkeypatch, manifest_path):
+def test_list_and_lint_project_dir(tmp_path, monkeypatch, manifest_path):
     """Test that manifest, config and custom rules come from the project dir."""
     project_dir = tmp_path / "project"
     (project_dir / "target").mkdir(parents=True)
@@ -196,6 +243,20 @@ def test_lint_project_dir(tmp_path, monkeypatch, manifest_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DBT_TARGET_DIR", raising=False)
     monkeypatch.setattr(sys, "path", sys.path.copy())
+
+    listed = CliRunner().invoke(
+        list_command,
+        [
+            "--project-dir",
+            "project",
+            "--selected-rule",
+            "project_dir_rules.always_fails",
+        ],
+        catch_exceptions=False,
+    )
+    assert listed.exit_code == 0
+    assert "project_dir_rules.always_fails" in listed.output
+    assert str(project_dir) not in sys.path
 
     result = CliRunner().invoke(
         lint, ["--project-dir", "project"], catch_exceptions=False
@@ -239,3 +300,34 @@ def test_lint_non_existing_project_dir(tmp_path):
 
     assert result.exit_code == 2
     assert "does not exist" in result.output
+
+
+def test_lint_selected_rule_not_found(manifest_path, caplog):
+    """Test that lint fails when a selected rule does not exist."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file"):
+        result = runner.invoke(
+            lint, ["--manifest", manifest_path, "--selected-rule", "does.not.exist"]
+        )
+        assert result.exit_code == 2  # pylint: disable=PLR2004
+        assert "does.not.exist" in caplog.text
+
+
+def test_list_selected_rule_not_found():
+    """Test that list fails when a selected rule does not exist."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file"):
+        result = runner.invoke(list_command, ["--selected-rule", "does.not.exist"])
+        assert result.exit_code == 2  # pylint: disable=PLR2004
+        assert "does.not.exist" in result.output
+
+
+def test_lint_disabled_rule_not_found(manifest_path, caplog):
+    """Test that lint fails when a disabled rule does not exist."""
+    runner = CliRunner()
+    with patch("dbt_score.cli.Config._load_toml_file"):
+        result = runner.invoke(
+            lint, ["--manifest", manifest_path, "--disabled-rule", "does.not.exist"]
+        )
+        assert result.exit_code == 2  # pylint: disable=PLR2004
+        assert "does.not.exist" in caplog.text
