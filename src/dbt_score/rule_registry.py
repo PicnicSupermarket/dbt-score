@@ -109,15 +109,14 @@ class RuleRegistry:
             cwd = os.getcwd()
             if self.config.inject_cwd_in_python_path and cwd not in sys.path:
                 sys.path.append(cwd)
-            if project_dir and str(project_dir) != cwd:
+            if project_dir:
                 # Put the project ahead of cwd even when launched with python -m.
-                if str(project_dir) in sys.path:
-                    sys.path.remove(str(project_dir))
                 position = next(
                     (i for i, path in enumerate(sys.path) if path in ("", cwd)),
                     len(sys.path),
                 )
-                sys.path.insert(position, str(project_dir))
+                if str(project_dir) not in sys.path[: position + 1]:
+                    sys.path.insert(position, str(project_dir))
 
             for namespace in self.config.rule_namespaces:
                 self._load(namespace)

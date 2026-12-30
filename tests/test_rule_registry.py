@@ -162,3 +162,26 @@ def test_disabled_rule_not_found():
     r = RuleRegistry(config)
     with pytest.raises(RuleNotFoundException):
         r.load_all()
+
+
+def test_explicit_project_dir_with_cwd_injection_disabled(
+    tmp_path, monkeypatch, default_config
+):
+    """An explicit --project-dir . still supplies the project's rules."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        sys, "path", [p for p in sys.path if p not in ("", os.getcwd())]
+    )
+    (tmp_path / "explicit_rules.py").write_text(
+        "from dbt_score import Model, rule\n\n\n"
+        "@rule\n"
+        "def example(model: Model) -> None:\n"
+        '    """A rule."""\n',
+        encoding="utf-8",
+    )
+    default_config.overload(
+        {"rule_namespaces": ["explicit_rules"], "inject_cwd_in_python_path": False}
+    )
+    registry = RuleRegistry(default_config)
+    registry.load_all(tmp_path.resolve())
+    assert list(registry.rules) == ["explicit_rules.example"]
