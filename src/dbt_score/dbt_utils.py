@@ -65,9 +65,17 @@ def _disable_dbt_stdout() -> Iterator[None]:
         yield
 
 
+def _project_dir_args(project_dir: Path | None) -> list[str]:
+    """Get the dbt arguments selecting the project directory."""
+    return ["--project-dir", str(project_dir)] if project_dir else []
+
+
 @dbt_required
-def dbt_parse() -> "dbtRunnerResult":
+def dbt_parse(project_dir: Path | None = None) -> "dbtRunnerResult":
     """Parse a dbt project.
+
+    Args:
+        project_dir: The dbt project directory. dbt's own default is used if None.
 
     Returns:
         The dbt parse run result.
@@ -75,8 +83,9 @@ def dbt_parse() -> "dbtRunnerResult":
     Raises:
         DbtParseException: dbt parse failed.
     """
+    cmd = ["parse", *_project_dir_args(project_dir)]
     with _disable_dbt_stdout():
-        result: dbtRunnerResult = dbtRunner().invoke(["parse"])
+        result: dbtRunnerResult = dbtRunner().invoke(cmd)
 
     if not result.success:
         raise DbtParseException(root_cause=result.exception)
@@ -86,7 +95,9 @@ def dbt_parse() -> "dbtRunnerResult":
 
 @dbt_required
 def dbt_ls(
-    select: Iterable[str] | None, exclude: Iterable[str] | None = None
+    select: Iterable[str] | None,
+    exclude: Iterable[str] | None = None,
+    project_dir: Path | None = None,
 ) -> Iterable[str]:
     """Run dbt ls."""
     cmd = [
@@ -99,6 +110,7 @@ def dbt_ls(
         "seed",
         "--output",
         "name",
+        *_project_dir_args(project_dir),
     ]
     if select:
         cmd += ["--select", *select]
@@ -115,11 +127,16 @@ def dbt_ls(
     return selected
 
 
-def get_default_manifest_path() -> Path:
-    """Get the manifest path."""
+def get_default_manifest_path(project_dir: Path | None = None) -> Path:
+    """Get the manifest path.
+
+    Args:
+        project_dir: The dbt project directory. Takes precedence over the
+            `DBT_PROJECT_DIR` environment variable.
+    """
     return (
         Path().cwd()
-        / os.getenv("DBT_PROJECT_DIR", "")
+        / (project_dir or Path(os.getenv("DBT_PROJECT_DIR", "")))
         / os.getenv("DBT_TARGET_DIR", "target")
         / "manifest.json"
     )

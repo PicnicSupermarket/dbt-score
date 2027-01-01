@@ -3,6 +3,7 @@
 import abc
 import inspect
 import textwrap
+from pathlib import Path
 
 from dbt_score.config import Config
 from dbt_score.rule import Rule
@@ -106,7 +107,9 @@ class MarkdownFormatter(Formatter):
         return template
 
 
-def display_catalog(config: Config, title: str, format: str) -> None:
+def display_catalog(
+    config: Config, title: str, format: str, project_dir: Path | None = None
+) -> None:
     """Print rules catalog."""
     formatter: Formatter
     if format == "terminal":
@@ -117,7 +120,7 @@ def display_catalog(config: Config, title: str, format: str) -> None:
         raise ValueError(f"Format {format} is not valid.")
 
     rule_registry = RuleRegistry(config)
-    rule_registry.load_all()
+    rule_registry.load_all(project_dir)
 
     header = formatter.header(title)
     if header:
